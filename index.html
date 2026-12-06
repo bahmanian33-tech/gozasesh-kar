@@ -118,6 +118,34 @@
       </div>
     </div>
 
+    <div id="leaveTypeModal" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,0.65);align-items:flex-end;justify-content:center">
+      <div class="tp-sheet" style="padding-bottom:24px">
+        <div class="tp-header">
+          <button type="button" id="leaveTypeCancel">انصراف</button>
+          <span class="tp-title">نوع مرخصی</span>
+          <span style="width:60px"></span>
+        </div>
+        <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+          <button type="button" id="leaveHourlyBtn" class="btn-info" style="width:100%;padding:14px;border-radius:14px">⏱ مرخصی ساعتی</button>
+          <button type="button" id="leaveDailyBtn" class="btn-info" style="width:100%;padding:14px;border-radius:14px;background:linear-gradient(135deg,#34d399,#059669)">📅 مرخصی روزانه</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="missionModal" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,0.65);align-items:flex-end;justify-content:center">
+      <div class="tp-sheet" style="padding-bottom:24px">
+        <div class="tp-header">
+          <button type="button" id="missionCancel">انصراف</button>
+          <span class="tp-title">ثبت ماموریت</span>
+          <button type="button" id="missionNext">ادامه</button>
+        </div>
+        <div style="padding:16px 18px">
+          <label style="display:block;color:#94a3b8;font-size:13px;margin-bottom:8px">محل ماموریت</label>
+          <input type="text" id="missionPlace" placeholder="مثلاً اداره کل / تهران" style="width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(148,163,184,0.3);background:#0f172a;color:#e2e8f0;font-size:15px;box-sizing:border-box">
+        </div>
+      </div>
+    </div>
+
     <div class="container" id="appRoot">
         <div class="header">
             <h1>📱 سیستم ثبت ورود و خروج</h1>
@@ -156,10 +184,14 @@
                     <button class="btn-success" id="checkInBtn">✓ ورود</button>
                     <button class="btn-danger" id="checkOutBtn">✕ خروج</button>
                 </div>
+                <div class="button-group" style="margin-top:10px">
+                    <button class="btn-info" id="leaveBtn" style="flex:1">📋 ثبت مرخصی</button>
+                    <button class="btn-info" id="missionBtn" style="flex:1;background:linear-gradient(135deg,#f59e0b,#d97706)">🚗 ثبت ماموریت</button>
+                </div>
             </div>
             <div id="records" class="tab-content">
                 <div class="records-section">
-                    <h3>📋 سوابق ورود و خروج</h3>
+                    <h3>📋 سوابق</h3>
                     <div class="button-group" style="margin-bottom:15px">
                         <button class="btn-danger" id="clearRecords">🗑️ پاک کردن همه</button>
                     </div>
