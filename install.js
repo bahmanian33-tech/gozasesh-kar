@@ -1,97 +1,136 @@
-// نصب PWA — اندروید
-function isAndroid() {
-  return /Android/i.test(navigator.userAgent);
-}
-function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true
-    || document.referrer.includes('android-app://');
-}
+// نصب PWA — اندروید: اولین ورود + آیکن مثل اپ واقعی
+(function () {
+  function isAndroid() {
+    return /Android/i.test(navigator.userAgent);
+  }
+  function isStandalone() {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      window.navigator.standalone === true ||
+      document.referrer.includes('android-app://')
+    );
+  }
 
-let deferredInstallPrompt = null;
+  let deferredInstallPrompt = null;
 
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  const hint = document.getElementById('installHint');
-  if (hint) hint.textContent = 'دکمه نصب آماده است — روی «نصب برنامه» بزنید.';
-  const btn = document.getElementById('installAppBtn');
-  if (btn) btn.disabled = false;
-});
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    var hint = document.getElementById('installHint');
+    if (hint) {
+      hint.innerHTML = '✅ آماده نصب است — روی <b>نصب برنامه</b> بزنید تا مثل اپ اندروید روی گوشی نصب شود.';
+    }
+    var btn = document.getElementById('installAppBtn');
+    if (btn) {
+      btn.disabled = false;
+      btn.classList.add('pulse-install');
+    }
+    if (isAndroid() && !isStandalone() && localStorage.getItem('skipInstall') !== '1' && localStorage.getItem('appInstalled') !== '1') {
+      showInstallOverlay();
+    }
+  });
 
-window.addEventListener('appinstalled', () => {
-  localStorage.setItem('appInstalled', '1');
-  hideInstallOverlay();
-  deferredInstallPrompt = null;
-});
+  window.addEventListener('appinstalled', function () {
+    localStorage.setItem('appInstalled', '1');
+    localStorage.removeItem('skipInstall');
+    deferredInstallPrompt = null;
+    hideInstallOverlay();
+    try {
+      showToast('🎉 برنامه نصب شد — از صفحه اصلی باز کنید');
+    } catch (e) {}
+  });
 
-function showInstallOverlay() {
-  const el = document.getElementById('installOverlay');
-  if (!el) return;
-  el.classList.add('show');
-  const root = document.getElementById('appRoot');
-  if (root) root.style.display = 'none';
-}
+  function showInstallOverlay() {
+    var el = document.getElementById('installOverlay');
+    if (!el) return;
+    el.classList.add('show');
+    var root = document.getElementById('appRoot');
+    if (root) root.style.visibility = 'hidden';
+  }
 
-function hideInstallOverlay() {
-  const el = document.getElementById('installOverlay');
-  if (el) el.classList.remove('show');
-  const root = document.getElementById('appRoot');
-  if (root) root.style.display = '';
-}
+  function hideInstallOverlay() {
+    var el = document.getElementById('installOverlay');
+    if (el) el.classList.remove('show');
+    var root = document.getElementById('appRoot');
+    if (root) root.style.visibility = '';
+  }
 
-function setupInstallUI() {
-  const btn = document.getElementById('installAppBtn');
-  const hint = document.getElementById('installHint');
-  const skip = document.getElementById('skipInstallBtn');
+  function showToast(msg) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText =
+      'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:999999;background:linear-gradient(135deg,#6366f1,#ec4899,#f59e0b);color:#fff;padding:12px 20px;border-radius:16px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.4);max-width:90%;text-align:center';
+    document.body.appendChild(t);
+    setTimeout(function () {
+      t.remove();
+    }, 4000);
+  }
 
-  if (btn) {
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      btn.textContent = 'صبر کنید...';
-      try {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          const choice = await deferredInstallPrompt.userChoice;
-          if (choice && choice.outcome === 'accepted') {
-            localStorage.setItem('appInstalled', '1');
-            hideInstallOverlay();
-            return;
+  function setupInstallUI() {
+    if (isStandalone() || localStorage.getItem('appInstalled') === '1') {
+      document.documentElement.classList.add('is-standalone');
+      hideInstallOverlay();
+      return;
+    }
+
+    var btn = document.getElementById('installAppBtn');
+    var hint = document.getElementById('installHint');
+    var skip = document.getElementById('skipInstallBtn');
+
+    if (btn) {
+      btn.addEventListener('click', async function () {
+        btn.disabled = true;
+        btn.textContent = 'در حال نصب...';
+        try {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            var choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              localStorage.setItem('appInstalled', '1');
+              hideInstallOverlay();
+              return;
+            }
+            if (hint) {
+              hint.innerHTML = 'نصب لغو شد. دوباره «نصب برنامه» را بزنید یا از منوی کروم ⋮ گزینه Install app را انتخاب کنید.';
+            }
+          } else {
+            if (hint) {
+              hint.innerHTML =
+                'پنجره خودکار هنوز آماده نیست.<br>' +
+                '۱) منوی <b>⋮</b> بالای کروم<br>' +
+                '۲) <b>Install app</b> یا <b>Add to Home screen</b><br>' +
+                '۳) یا چند ثانیه صبر کنید و دوباره «نصب برنامه» را بزنید';
+            }
           }
-          if (hint) hint.textContent = 'نصب لغو شد. دوباره تلاش کنید یا از منوی کروم نصب کنید.';
-        } else {
+        } catch (err) {
           if (hint) {
-            hint.innerHTML =
-              'کروم پنجره نصب نداد.<br>' +
-              '۱) منوی <b>⋮</b> بالای کروم را بزنید<br>' +
-              '۲) گزینه <b>Install app</b> یا <b>Add to Home screen</b> را بزنید<br>' +
-              '۳) اگر نبود، چند ثانیه در صفحه بمانید و دوباره «نصب برنامه» را بزنید';
+            hint.textContent = 'از منوی کروم ⋮ → Install app استفاده کنید.';
           }
         }
-      } catch (err) {
-        if (hint) hint.textContent = 'خطا در نصب. از منوی کروم ⋮ → Install app استفاده کنید.';
-      }
-      btn.disabled = false;
-      btn.textContent = 'نصب برنامه';
-    });
-  }
+        btn.disabled = false;
+        btn.textContent = '📱 نصب برنامه';
+      });
+    }
 
-  if (skip) {
-    skip.addEventListener('click', () => {
-      localStorage.setItem('skipInstall', '1');
+    if (skip) {
+      skip.addEventListener('click', function () {
+        localStorage.setItem('skipInstall', '1');
+        hideInstallOverlay();
+      });
+    }
+
+    if (isAndroid() && !isStandalone() && localStorage.getItem('skipInstall') !== '1' && localStorage.getItem('appInstalled') !== '1') {
+      showInstallOverlay();
+    } else {
       hideInstallOverlay();
-    });
+    }
   }
 
-  if (isAndroid() && !isStandalone() && localStorage.getItem('skipInstall') !== '1') {
-    showInstallOverlay();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupInstallUI);
   } else {
-    hideInstallOverlay();
+    setupInstallUI();
   }
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', setupInstallUI);
-} else {
-  setupInstallUI();
-}
+})();
