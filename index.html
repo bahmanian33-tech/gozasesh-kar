@@ -147,6 +147,24 @@
       </div>
     </div>
 
+    <div id="holidayModal" aria-hidden="true" style="display:none;position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,0.65);align-items:flex-end;justify-content:center">
+      <div class="tp-sheet" style="padding-bottom:24px">
+        <div class="tp-header">
+          <span style="width:60px"></span>
+          <span class="tp-title">تعطیل رسمی</span>
+          <span style="width:60px"></span>
+        </div>
+        <div style="padding:16px 18px;text-align:center">
+          <p style="color:#e2e8f0;font-size:15px;line-height:1.8;margin-bottom:16px">آیا امروز <b style="color:#fbbf24">تعطیل رسمی</b> است؟</p>
+          <p style="color:#94a3b8;font-size:12px;margin-bottom:16px;line-height:1.6">اگر بله باشد، کل حضور مانند پنج‌شنبه به‌عنوان اضافه‌کار محاسبه می‌شود و کسر کار ندارد.</p>
+          <div style="display:flex;gap:10px">
+            <button type="button" id="holidayYesBtn" class="btn-success" style="flex:1;padding:14px;border-radius:14px">✓ بله، تعطیل است</button>
+            <button type="button" id="holidayNoBtn" class="btn-info" style="flex:1;padding:14px;border-radius:14px">خیر</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="container" id="appRoot">
         <div class="header">
             <h1>📱 سیستم ثبت ورود و خروج</h1>
@@ -170,7 +188,7 @@
             <div class="tabs">
                 <button class="tab-btn active" data-tab="checkin">ثبت ورود/خروج</button>
                 <button class="tab-btn" data-tab="records">سوابق</button>
-                <button class="tab-btn" data-tab="overtime">اضافه کار</button>
+                <button class="tab-btn" data-tab="overtime">گزارشات ماهانه</button>
             </div>
             <div id="checkin" class="tab-content active">
                 <div class="info-section" id="userInfoBox">
@@ -201,10 +219,10 @@
             </div>
             <div id="overtime" class="tab-content">
                 <div style="display:flex;gap:10px;margin-bottom:20px">
-                    <button class="btn-info" id="calculateBtn" style="flex:1">🧮 محاسبه اضافه کار</button>
+                    <button class="btn-info" id="calculateBtn" style="flex:1">🧮 محاسبه گزارش ماهانه</button>
                 </div>
                 <div id="overtimeList" class="overtime-section" style="display:none">
-                    <h3 style="color:#fca5a5;margin-bottom:15px">⏱️ اضافه کار کارکنان</h3>
+                    <h3 style="color:#fca5a5;margin-bottom:15px">📊 گزارشات ماهانه</h3>
                     <div id="overtimeContent"></div>
                 </div>
             </div>
