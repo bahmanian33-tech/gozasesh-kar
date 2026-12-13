@@ -1,10 +1,10 @@
-/* v32: core from stable v30 + overtime/deduction override */
+/* v33: core v30 + app-ot (holiday + monthly reports) */
 (function(){
   var s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/gh/bahmanian33-tech/gozasesh-kar@d0391c8/app.js';
   s.onload = function(){
     var s2 = document.createElement('script');
-    s2.src = './app-ot.js?v=32';
+    s2.src = './app-ot.js?v=33';
     document.head.appendChild(s2);
   };
   s.onerror = function(){

@@ -1,9 +1,10 @@
-const CACHE_NAME = 'attendance-v32';
+const CACHE_NAME = 'attendance-v33';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './app-ot.js',
   './install.js',
   './manifest.webmanifest',
   './icon-192.svg',
@@ -21,11 +22,11 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = e.request.url;
-  if (url.includes('tapi.bale.ai') || url.includes('corsproxy.io') || url.includes('pollinations.ai')) {
+  if (url.includes('tapi.bale.ai') || url.includes('corsproxy.io') || url.includes('jsdelivr.net')) {
     e.respondWith(fetch(e.request).catch(() => new Response('{"ok":false}', {headers:{'Content-Type':'application/json'}})));
     return;
   }
-  if (/index\.html|app\.js|install\.js|styles\.css|manifest/.test(url)) {
+  if (/index\.html|app\.js|app-ot\.js|install\.js|styles\.css|manifest/.test(url)) {
     e.respondWith(
       fetch(e.request).then(res => {
         const copy = res.clone();
