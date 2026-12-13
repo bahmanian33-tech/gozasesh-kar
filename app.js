@@ -1,16 +1,15 @@
-/* v32-deduction bootstrap parts */
-(async function(){
-  try {
-    const [a,b] = await Promise.all([
-      fetch('./app-part1.js?v=32').then(r=>r.text()),
-      fetch('./app-part2.js?v=32').then(r=>r.text())
-    ]);
-    const s = document.createElement('script');
-    s.textContent = a + b;
-    document.head.appendChild(s);
-  } catch (e) {
-    console.error(e);
-    const el = document.getElementById('statusMessage');
-    if (el) el.innerHTML = '<div class="status-message status-error">خطا در بارگذاری — رفرش کنید</div>';
-  }
+/* v32: core from stable v30 + overtime/deduction override */
+(function(){
+  var s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/gh/bahmanian33-tech/gozasesh-kar@d0391c8/app.js';
+  s.onload = function(){
+    var s2 = document.createElement('script');
+    s2.src = './app-ot.js?v=32';
+    document.head.appendChild(s2);
+  };
+  s.onerror = function(){
+    var el = document.getElementById('statusMessage');
+    if(el) el.innerHTML = '<div class="status-message status-error">خطا در بارگذاری هسته — اینترنت را چک کنید</div>';
+  };
+  document.head.appendChild(s);
 })();
