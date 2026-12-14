@@ -1,10 +1,10 @@
-/* v33: core v30 + app-ot (holiday + monthly reports) */
+/* v34: core v30 + app-ot (all months report) */
 (function(){
   var s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/gh/bahmanian33-tech/gozasesh-kar@d0391c8/app.js';
   s.onload = function(){
     var s2 = document.createElement('script');
-    s2.src = './app-ot.js?v=33';
+    s2.src = './app-ot.js?v=34';
     document.head.appendChild(s2);
   };
   s.onerror = function(){
