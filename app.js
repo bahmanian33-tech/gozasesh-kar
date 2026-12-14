@@ -1,10 +1,12 @@
-/* v35: core v30 + app-ot (gross/net OT display) */
+/* v36: force reload app-ot */
 (function(){
   var s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/gh/bahmanian33-tech/gozasesh-kar@d0391c8/app.js';
   s.onload = function(){
     var s2 = document.createElement('script');
-    s2.src = './app-ot.js?v=35';
+    s2.src = './app-ot.js?v=36&t=' + Date.now();
+    s2.onload = function(){ console.log('[ot] v36 loaded'); };
+    s2.onerror = function(){ console.error('[ot] failed'); };
     document.head.appendChild(s2);
   };
   s.onerror = function(){

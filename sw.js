@@ -1,4 +1,4 @@
-const CACHE_NAME = 'attendance-v33';
+const CACHE_NAME = 'attendance-v36';
 const ASSETS = [
   './',
   './index.html',
