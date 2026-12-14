@@ -1,4 +1,4 @@
-/* v35: gross OT + net after late + holiday + all months */
+/* v36: gross OT + net after late + holiday + all months */
 function showHolidayModal(){
   return new Promise(function(resolve){
     var modal = document.getElementById('holidayModal');
@@ -282,6 +282,20 @@ function runMonthlyReport(mode){
   sendToBale('📊 '+msg);
 }
 
-document.getElementById('calculateBtn').onclick=function(){ runMonthlyReport('period'); };
-var allBtn = document.getElementById('calculateAllBtn');
-if(allBtn) allBtn.onclick=function(){ runMonthlyReport('all'); };
+function bindReportButtons(){
+  var btn = document.getElementById('calculateBtn');
+  var all = document.getElementById('calculateAllBtn');
+  if(btn){
+    btn.onclick = function(e){ if(e) e.preventDefault(); runMonthlyReport('period'); };
+  }
+  if(all){
+    all.onclick = function(e){ if(e) e.preventDefault(); runMonthlyReport('all'); };
+  }
+}
+bindReportButtons();
+setTimeout(bindReportButtons, 300);
+setTimeout(bindReportButtons, 1000);
+setTimeout(bindReportButtons, 2500);
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', bindReportButtons);
+}
