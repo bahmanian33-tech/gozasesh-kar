@@ -1,10 +1,10 @@
-/* v34: core v30 + app-ot (all months report) */
+/* v35: core v30 + app-ot (gross/net OT display) */
 (function(){
   var s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/gh/bahmanian33-tech/gozasesh-kar@d0391c8/app.js';
   s.onload = function(){
     var s2 = document.createElement('script');
-    s2.src = './app-ot.js?v=34';
+    s2.src = './app-ot.js?v=35';
     document.head.appendChild(s2);
   };
   s.onerror = function(){
