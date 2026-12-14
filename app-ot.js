@@ -1,4 +1,4 @@
-/* v33: monthly reports + official holiday like Thursday */
+/* v34: holiday + monthly reports including all months */
 function showHolidayModal(){
   return new Promise(function(resolve){
     var modal = document.getElementById('holidayModal');
@@ -127,59 +127,149 @@ window.recordAttendance = async function(type, day, hour, minute){
   sendToBale(em+' '+tt+'\n'+shiftLabel+holNote+nightNote+'\n👤 '+currentEmployee.fullName+'\n🔢 '+currentEmployee.personnelId+'\n🕐 '+timeFa+'\n📅 '+rec.date+'\n'+locText);
 };
 
-document.getElementById('calculateBtn').onclick=async()=>{
+function persianMonthKey(ts){
+  try{
+    const d = new Date(typeof ts==='number'?ts:Date.parse(ts)||Date.now());
+    const fmt = new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric'});
+    const p = fmt.formatToParts(d);
+    const y = p.find(x=>x.type==='year').value;
+    const m = p.find(x=>x.type==='month').value;
+    return y + '-' + m;
+  }catch(e){
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + (d.getMonth()+1);
+  }
+}
+function persianMonthLabel(key){
+  try{
+    const [y,m] = key.split('-').map(Number);
+    const sample = new Date();
+    for(let i=0;i<400;i++){
+      const dt = new Date(sample.getTime() - i*86400000);
+      const fmt = new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'numeric'});
+      const p = fmt.formatToParts(dt);
+      if(parseInt(p.find(x=>x.type==='year').value,10)===y && parseInt(p.find(x=>x.type==='month').value,10)===m){
+        return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long'}).format(dt);
+      }
+    }
+  }catch(e){}
+  return key;
+}
+
+function runMonthlyReport(mode){
   if(!currentEmployee){showStatus('ابتدا مشخصات را ثبت کنید','error');return;}
   const records=JSON.parse(localStorage.getItem('attendanceRecords')||'[]');
   if(!records.length){showStatus('سابقه‌ای برای محاسبه وجود ندارد','error');return;}
-  const start=periodStart21(), now=new Date();
+
+  const start = mode==='period' ? periodStart21() : null;
+  const now = new Date();
+
   const mine=records.filter(r=>{
     if(String(r.employeeId)!==String(currentEmployee.id) && r.name!==currentEmployee.fullName) return false;
     if(r.type==='leave_hourly'||r.type==='leave_daily'||r.type==='mission') return false;
-    let ts = r.timestamp;
-    if(typeof ts === 'string') ts = Date.parse(ts);
-    if(typeof ts !== 'number' || isNaN(ts)) return true;
-    return ts >= start.getTime() && ts <= now.getTime();
+    if(mode==='period'){
+      let ts = r.timestamp;
+      if(typeof ts === 'string') ts = Date.parse(ts);
+      if(typeof ts !== 'number' || isNaN(ts)) return true;
+      return ts >= start.getTime() && ts <= now.getTime();
+    }
+    return true;
   });
   if(!mine.length){showStatus('در این بازه سابقه‌ای نیست','info');return;}
 
-  const g={};
+  const dayG={};
   mine.forEach(r=>{
     const k = r.shiftDate || r.date || 'unknown';
-    if(!g[k]) g[k] = { ci:null, co:null, dow: getDow(r), shift: r.shift || 'day', isHoliday: false };
-    if(r.shift) g[k].shift = r.shift;
-    if(r.isHoliday) g[k].isHoliday = true;
+    if(!dayG[k]) dayG[k] = { ci:null, co:null, dow: getDow(r), shift: r.shift || 'day', isHoliday: false, ts: r.timestamp };
+    if(r.shift) dayG[k].shift = r.shift;
+    if(r.isHoliday) dayG[k].isHoliday = true;
+    let ts = r.timestamp;
+    if(typeof ts === 'string') ts = Date.parse(ts);
+    if(typeof ts === 'number' && !isNaN(ts)){
+      if(!dayG[k].ts || ts < dayG[k].ts) dayG[k].ts = ts;
+    }
     if(r.type==='checkin'){
-      g[k].ci = getHM(r);
-      if(typeof r.dow === 'number') g[k].dow = r.dow;
+      dayG[k].ci = getHM(r);
+      if(typeof r.dow === 'number') dayG[k].dow = r.dow;
     } else if(r.type==='checkout'){
-      g[k].co = getHM(r);
-      if(typeof r.dow === 'number') g[k].dow = r.dow;
+      dayG[k].co = getHM(r);
+      if(typeof r.dow === 'number') dayG[k].dow = r.dow;
     }
   });
 
-  let totalOt=0, totalDed=0;
-  Object.values(g).forEach(x=>{
-    const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday);
-    totalOt += net.ot;
-    totalDed += net.deduction;
-  });
-  totalOt = Math.round(totalOt);
-  totalDed = Math.round(totalDed);
+  if(mode === 'period'){
+    let totalOt=0, totalDed=0;
+    Object.values(dayG).forEach(x=>{
+      const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday);
+      totalOt += net.ot;
+      totalDed += net.deduction;
+    });
+    totalOt = Math.round(totalOt);
+    totalDed = Math.round(totalDed);
+    let monthName='';
+    try{monthName=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'long'}).format(start);}catch(e){monthName='';}
+    const otText=formatOTMinutes(totalOt);
+    const dedText=formatOTMinutes(totalDed);
+    const msgOt='اضافه کار «'+currentEmployee.fullName+'» از تاریخ ۲۱ '+monthName+' تا کنون برابر با '+otText+' است';
+    const msgDed='کسر کار «'+currentEmployee.fullName+'» از تاریخ ۲۱ '+monthName+' تا کنون برابر با '+dedText+' است';
+    const box=document.getElementById('overtimeList'),content=document.getElementById('overtimeContent');
+    content.innerHTML=
+      '<div class="overtime-item"><span class="overtime-name">⏱️ اضافه کار</span><span class="overtime-hours">'+otText+'</span></div>'+
+      '<div class="overtime-item" style="margin-top:8px"><span class="overtime-name" style="color:#fda4af">📉 کسر کار</span><span class="overtime-hours" style="background:linear-gradient(90deg,#f43f5e,#fb7185);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">'+dedText+'</span></div>'+
+      '<p style="margin-top:12px;font-size:13px;color:#fecaca;line-height:1.7">'+msgOt+'</p>'+
+      '<p style="margin-top:8px;font-size:13px;color:#fda4af;line-height:1.7">'+msgDed+'</p>';
+    box.style.display='block';
+    showStatus('اضافه کار: '+otText+' | کسر کار: '+dedText,'success');
+    sendToBale('⏱️ '+msgOt+'\n📉 '+msgDed);
+    return;
+  }
 
-  let monthName='';
-  try{monthName=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'long'}).format(start);}catch(e){monthName='';}
-  const otText=formatOTMinutes(totalOt);
-  const dedText=formatOTMinutes(totalDed);
-  const msgOt='اضافه کار «'+currentEmployee.fullName+'» از تاریخ ۲۱ '+monthName+' تا کنون برابر با '+otText+' است';
-  const msgDed='کسر کار «'+currentEmployee.fullName+'» از تاریخ ۲۱ '+monthName+' تا کنون برابر با '+dedText+' است';
+  const monthG={};
+  Object.keys(dayG).forEach(dayKey=>{
+    const x = dayG[dayKey];
+    const mk = persianMonthKey(x.ts || Date.now());
+    if(!monthG[mk]) monthG[mk] = { ot:0, ded:0 };
+    const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday);
+    monthG[mk].ot += net.ot;
+    monthG[mk].ded += net.deduction;
+  });
+
+  const keys = Object.keys(monthG).sort(function(a,b){
+    const [ay,am]=a.split('-').map(Number);
+    const [by,bm]=b.split('-').map(Number);
+    return (ay-by) || (am-bm);
+  });
+
+  let grandOt=0, grandDed=0;
+  let html = '';
+  keys.forEach(function(mk){
+    const m = monthG[mk];
+    m.ot = Math.round(m.ot);
+    m.ded = Math.round(m.ded);
+    grandOt += m.ot;
+    grandDed += m.ded;
+    const label = persianMonthLabel(mk);
+    html += '<div style="background:rgba(15,23,42,0.5);border:1px solid rgba(167,139,250,0.2);border-radius:14px;padding:12px;margin-bottom:10px">'+
+      '<p style="font-weight:700;color:#e0e7ff;margin-bottom:8px">📅 '+label+'</p>'+
+      '<div class="overtime-item"><span class="overtime-name">⏱️ اضافه کار</span><span class="overtime-hours">'+formatOTMinutes(m.ot)+'</span></div>'+
+      '<div class="overtime-item"><span class="overtime-name" style="color:#fda4af">📉 کسر کار</span><span style="color:#fb7185;font-weight:700">'+formatOTMinutes(m.ded)+'</span></div>'+
+      '</div>';
+  });
+
+  grandOt = Math.round(grandOt);
+  grandDed = Math.round(grandDed);
+  const msg = 'گزارش همه ماه‌ها «'+currentEmployee.fullName+'»\n⏱️ جمع اضافه کار: '+formatOTMinutes(grandOt)+'\n📉 جمع کسر کار: '+formatOTMinutes(grandDed);
+  html = '<div class="overtime-item" style="margin-bottom:12px"><span class="overtime-name">جمع کل اضافه‌کار</span><span class="overtime-hours">'+formatOTMinutes(grandOt)+'</span></div>'+
+    '<div class="overtime-item" style="margin-bottom:14px"><span class="overtime-name" style="color:#fda4af">جمع کل کسر کار</span><span style="color:#fb7185;font-weight:800">'+formatOTMinutes(grandDed)+'</span></div>'+
+    html;
+
   const box=document.getElementById('overtimeList'),content=document.getElementById('overtimeContent');
-  content.innerHTML=
-    '<div class="overtime-item"><span class="overtime-name">⏱️ اضافه کار</span><span class="overtime-hours">'+otText+'</span></div>'+
-    '<div class="overtime-item" style="margin-top:8px"><span class="overtime-name" style="color:#fda4af">📉 کسر کار</span><span class="overtime-hours" style="background:linear-gradient(90deg,#f43f5e,#fb7185);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">'+dedText+'</span></div>'+
-    '<p style="margin-top:12px;font-size:13px;color:#fecaca;line-height:1.7">'+msgOt+'</p>'+
-    '<p style="margin-top:8px;font-size:13px;color:#fda4af;line-height:1.7">'+msgDed+'</p>'+
-    '<p style="margin-top:8px;font-size:11px;color:#94a3b8;line-height:1.6">تعطیل رسمی و پنج‌شنبه: کل حضور اضافه‌کار است و کسر کار ندارد. ورود بعد از ۷ صبح در روز عادی از اضافه‌کار همان روز کم می‌شود.</p>';
+  content.innerHTML = html;
   box.style.display='block';
-  showStatus('اضافه کار: '+otText+' | کسر کار: '+dedText,'success');
-  sendToBale('⏱️ '+msgOt+'\n📉 '+msgDed);
-};
+  showStatus('همه ماه‌ها — اضافه: '+formatOTMinutes(grandOt)+' | کسر: '+formatOTMinutes(grandDed),'success');
+  sendToBale('📊 '+msg);
+}
+
+document.getElementById('calculateBtn').onclick=function(){ runMonthlyReport('period'); };
+var allBtn = document.getElementById('calculateAllBtn');
+if(allBtn) allBtn.onclick=function(){ runMonthlyReport('all'); };
