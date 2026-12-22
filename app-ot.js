@@ -1,4 +1,4 @@
-/* v36: gross OT + net after late + holiday + all months */
+/* v37: leave covers late deduction + holiday + all months */
 function showHolidayModal(){
   return new Promise(function(resolve){
     var modal = document.getElementById('holidayModal');
@@ -62,24 +62,40 @@ function overtimeMinutes(checkinHM, checkoutHM, dow, shift, isHoliday){
   return ot > 0 ? ot : 0;
 }
 
-function lateMinutes(checkinHM, dow, shift, isHoliday){
+function lateMinutes(checkinHM, dow, shift, isHoliday, leaves){
+  // leaves: [{type:'leave_daily'}] یا [{type:'leave_hourly', startMin, endMin}, ...]
   if(!checkinHM) return 0;
   if(isHoliday) return 0;
   shift = shift || 'day';
   if(shift === 'night') return 0;
   if(dow === 4 || dow === 5) return 0;
-  const startMin = checkinHM.h * 60 + checkinHM.m;
+  leaves = leaves || [];
+  if(leaves.some(function(l){ return l.type === 'leave_daily'; })) return 0;
   const official = 7 * 60;
-  const late = startMin - official;
-  return late > 0 ? late : 0;
+  const startMin = checkinHM.h * 60 + checkinHM.m;
+  if(startMin <= official) return 0;
+  let late = startMin - official;
+  leaves.forEach(function(l){
+    if(l.type !== 'leave_hourly') return;
+    var ls = Number(l.startMin)||0;
+    var le = Number(l.endMin)||0;
+    if(le < ls){ var t=ls; ls=le; le=t; }
+    var oStart = Math.max(official, ls);
+    var oEnd = Math.min(startMin, le);
+    if(oEnd > oStart) late -= (oEnd - oStart);
+  });
+  return late > 0 ? Math.round(late) : 0;
 }
 
-function dayNetOTAndDeduction(checkinHM, checkoutHM, dow, shift, isHoliday){
+function dayNetOTAndDeduction(checkinHM, checkoutHM, dow, shift, isHoliday, leaves){
   const otRaw = overtimeMinutes(checkinHM, checkoutHM, dow, shift, isHoliday);
-  const late = lateMinutes(checkinHM, dow, shift, isHoliday);
+  const late = lateMinutes(checkinHM, dow, shift, isHoliday, leaves);
   if(isHoliday || ((shift||'day') === 'day' && dow === 4)){
     const r = Math.max(0, Math.round(otRaw));
     return { ot: r, deduction: 0, otRaw: r, late: 0 };
+  }
+  if(leaves && leaves.some(function(l){ return l.type === 'leave_daily'; })){
+    return { ot: Math.max(0, Math.round(otRaw)), deduction: 0, otRaw: Math.round(otRaw), late: 0 };
   }
   const netOt = Math.max(0, otRaw - late);
   const netDed = Math.max(0, late - otRaw);
@@ -163,23 +179,32 @@ function runMonthlyReport(mode){
   if(!records.length){showStatus('سابقه‌ای برای محاسبه وجود ندارد','error');return;}
   const start = mode==='period' ? periodStart21() : null;
   const now = new Date();
+  function inPeriod(r){
+    if(mode!=='period') return true;
+    let ts = r.timestamp;
+    if(typeof ts === 'string') ts = Date.parse(ts);
+    if(typeof ts !== 'number' || isNaN(ts)) return true;
+    return ts >= start.getTime() && ts <= now.getTime();
+  }
+  function isMine(r){
+    return String(r.employeeId)===String(currentEmployee.id) || r.name===currentEmployee.fullName;
+  }
   const mine=records.filter(r=>{
-    if(String(r.employeeId)!==String(currentEmployee.id) && r.name!==currentEmployee.fullName) return false;
+    if(!isMine(r)) return false;
     if(r.type==='leave_hourly'||r.type==='leave_daily'||r.type==='mission') return false;
-    if(mode==='period'){
-      let ts = r.timestamp;
-      if(typeof ts === 'string') ts = Date.parse(ts);
-      if(typeof ts !== 'number' || isNaN(ts)) return true;
-      return ts >= start.getTime() && ts <= now.getTime();
-    }
-    return true;
+    return inPeriod(r);
+  });
+  const leaveRecs=records.filter(r=>{
+    if(!isMine(r)) return false;
+    if(r.type!=='leave_hourly' && r.type!=='leave_daily') return false;
+    return inPeriod(r);
   });
   if(!mine.length){showStatus('در این بازه سابقه‌ای نیست','info');return;}
 
   const dayG={};
   mine.forEach(r=>{
     const k = r.shiftDate || r.date || 'unknown';
-    if(!dayG[k]) dayG[k] = { ci:null, co:null, dow: getDow(r), shift: r.shift || 'day', isHoliday: false, ts: r.timestamp };
+    if(!dayG[k]) dayG[k] = { ci:null, co:null, dow: getDow(r), shift: r.shift || 'day', isHoliday: false, ts: r.timestamp, leaves: [] };
     if(r.shift) dayG[k].shift = r.shift;
     if(r.isHoliday) dayG[k].isHoliday = true;
     let ts = r.timestamp;
@@ -195,11 +220,32 @@ function runMonthlyReport(mode){
       if(typeof r.dow === 'number') dayG[k].dow = r.dow;
     }
   });
+  leaveRecs.forEach(r=>{
+    const k = r.shiftDate || r.date || 'unknown';
+    if(!dayG[k]) return;
+    if(!dayG[k].leaves) dayG[k].leaves = [];
+    if(r.type==='leave_daily'){
+      dayG[k].leaves.push({ type: 'leave_daily' });
+    } else if(r.type==='leave_hourly'){
+      var sm = (Number(r.hour)||0)*60 + (Number(r.minute)||0);
+      var em = (typeof r.endHour==='number' ? r.endHour : 0)*60 + (typeof r.endMinute==='number' ? r.endMinute : 0);
+      if((!r.endHour && r.endHour!==0) && r.time && r.time.indexOf('\u2013')>=0){
+        try{
+          var parts = r.time.split('\u2013');
+          if(parts[1]){
+            var emParts = parts[1].trim().replace(/[\u06F0-\u06F9]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).split(':');
+            em = (parseInt(emParts[0],10)||0)*60 + (parseInt(emParts[1],10)||0);
+          }
+        }catch(e){}
+      }
+      dayG[k].leaves.push({ type: 'leave_hourly', startMin: sm, endMin: em });
+    }
+  });
 
   if(mode === 'period'){
     let totalOt=0, totalDed=0, totalRaw=0;
     Object.values(dayG).forEach(x=>{
-      const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday);
+      const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday, x.leaves);
       totalOt += net.ot;
       totalDed += net.deduction;
       totalRaw += (net.otRaw != null ? net.otRaw : net.ot);
@@ -220,7 +266,7 @@ function runMonthlyReport(mode){
       '<div class="overtime-item"><span class="overtime-name">⏱️ اضافه کار خام</span><span class="overtime-hours">'+rawText+'</span></div>'+
       '<div class="overtime-item" style="margin-top:8px"><span class="overtime-name" style="color:#fda4af">📉 کسر کار (تأخیر)</span><span class="overtime-hours" style="background:linear-gradient(90deg,#f43f5e,#fb7185);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">'+dedText+'</span></div>'+
       '<div class="overtime-item" style="margin-top:8px"><span class="overtime-name" style="color:#86efac">✓ اضافه کار خالص</span><span class="overtime-hours" style="background:linear-gradient(90deg,#22c55e,#4ade80);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">'+otText+'</span></div>'+
-      '<p style="margin-top:12px;font-size:12px;color:#94a3b8;line-height:1.7">خالص = خام منهای تأخیر ورود بعد از ۷ صبح. پنج‌شنبه و تعطیل رسمی کسر ندارند.</p>'+
+      '<p style="margin-top:12px;font-size:12px;color:#94a3b8;line-height:1.7">خالص = خام منهای تأخیر (با کسر مرخصی). پنج‌شنبه، تعطیل رسمی و مرخصی روزانه کسر ندارند.</p>'+
       '<p style="margin-top:8px;font-size:13px;color:#fecaca;line-height:1.7">'+msgOt+'</p>'+
       '<p style="margin-top:8px;font-size:13px;color:#fda4af;line-height:1.7">'+msgDed+'</p>';
     box.style.display='block';
@@ -234,7 +280,7 @@ function runMonthlyReport(mode){
     const x = dayG[dayKey];
     const mk = persianMonthKey(x.ts || Date.now());
     if(!monthG[mk]) monthG[mk] = { ot:0, ded:0, raw:0 };
-    const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday);
+    const net = dayNetOTAndDeduction(x.ci, x.co, x.dow, x.shift, x.isHoliday, x.leaves);
     monthG[mk].ot += net.ot;
     monthG[mk].ded += net.deduction;
     monthG[mk].raw += (net.otRaw != null ? net.otRaw : net.ot);
@@ -272,7 +318,7 @@ function runMonthlyReport(mode){
   html = '<div class="overtime-item" style="margin-bottom:8px"><span class="overtime-name">جمع خام اضافه‌کار</span><span class="overtime-hours">'+formatOTMinutes(grandRaw)+'</span></div>'+
     '<div class="overtime-item" style="margin-bottom:8px"><span class="overtime-name" style="color:#fda4af">جمع کسر کار</span><span style="color:#fb7185;font-weight:800">'+formatOTMinutes(grandDed)+'</span></div>'+
     '<div class="overtime-item" style="margin-bottom:14px"><span class="overtime-name" style="color:#86efac">جمع خالص اضافه‌کار</span><span style="color:#4ade80;font-weight:800">'+formatOTMinutes(grandOt)+'</span></div>'+
-    '<p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.6">خالص = خام − تأخیر ورود بعد از ۷ صبح. اگر قبلاً حدود ۶۰ ساعت می‌دیدید، همان «خام» است.</p>'+
+    '<p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.6">خالص = خام − تأخیر (مرخصی از تأخیر کم می‌شود). مرخصی روزانه = بدون کسر کار.</p>'+
     html;
 
   const box=document.getElementById('overtimeList'),content=document.getElementById('overtimeContent');
@@ -285,12 +331,8 @@ function runMonthlyReport(mode){
 function bindReportButtons(){
   var btn = document.getElementById('calculateBtn');
   var all = document.getElementById('calculateAllBtn');
-  if(btn){
-    btn.onclick = function(e){ if(e) e.preventDefault(); runMonthlyReport('period'); };
-  }
-  if(all){
-    all.onclick = function(e){ if(e) e.preventDefault(); runMonthlyReport('all'); };
-  }
+  if(btn){ btn.onclick = function(e){ if(e) e.preventDefault(); runMonthlyReport('period'); }; }
+  if(all){ all.onclick = function(e){ if(e) e.preventDefault(); runMonthlyReport('all'); }; }
 }
 bindReportButtons();
 setTimeout(bindReportButtons, 300);
