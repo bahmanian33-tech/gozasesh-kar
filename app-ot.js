@@ -1,4 +1,4 @@
-/* v37: leave covers late deduction + holiday + all months */
+/* v38: mission + leave cover late; holiday + all months */
 function showHolidayModal(){
   return new Promise(function(resolve){
     var modal = document.getElementById('holidayModal');
@@ -63,7 +63,7 @@ function overtimeMinutes(checkinHM, checkoutHM, dow, shift, isHoliday){
 }
 
 function lateMinutes(checkinHM, dow, shift, isHoliday, leaves){
-  // leaves: [{type:'leave_daily'}] یا [{type:'leave_hourly', startMin, endMin}, ...]
+  // covers: leave_daily | leave_hourly | mission
   if(!checkinHM) return 0;
   if(isHoliday) return 0;
   shift = shift || 'day';
@@ -76,7 +76,7 @@ function lateMinutes(checkinHM, dow, shift, isHoliday, leaves){
   if(startMin <= official) return 0;
   let late = startMin - official;
   leaves.forEach(function(l){
-    if(l.type !== 'leave_hourly') return;
+    if(l.type !== 'leave_hourly' && l.type !== 'mission') return;
     var ls = Number(l.startMin)||0;
     var le = Number(l.endMin)||0;
     if(le < ls){ var t=ls; ls=le; le=t; }
@@ -196,7 +196,7 @@ function runMonthlyReport(mode){
   });
   const leaveRecs=records.filter(r=>{
     if(!isMine(r)) return false;
-    if(r.type!=='leave_hourly' && r.type!=='leave_daily') return false;
+    if(r.type!=='leave_hourly' && r.type!=='leave_daily' && r.type!=='mission') return false;
     return inPeriod(r);
   });
   if(!mine.length){showStatus('در این بازه سابقه‌ای نیست','info');return;}
@@ -226,19 +226,22 @@ function runMonthlyReport(mode){
     if(!dayG[k].leaves) dayG[k].leaves = [];
     if(r.type==='leave_daily'){
       dayG[k].leaves.push({ type: 'leave_daily' });
-    } else if(r.type==='leave_hourly'){
+    } else if(r.type==='leave_hourly' || r.type==='mission'){
       var sm = (Number(r.hour)||0)*60 + (Number(r.minute)||0);
       var em = (typeof r.endHour==='number' ? r.endHour : 0)*60 + (typeof r.endMinute==='number' ? r.endMinute : 0);
-      if((!r.endHour && r.endHour!==0) && r.time && r.time.indexOf('\u2013')>=0){
+      if((!r.endHour && r.endHour!==0) && r.time && typeof r.time==='string'){
         try{
-          var parts = r.time.split('\u2013');
-          if(parts[1]){
-            var emParts = parts[1].trim().replace(/[\u06F0-\u06F9]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).split(':');
-            em = (parseInt(emParts[0],10)||0)*60 + (parseInt(emParts[1],10)||0);
+          var sep = r.time.indexOf('\u2013')>=0 ? '\u2013' : (r.time.indexOf('-')>=0 ? '-' : null);
+          if(sep){
+            var parts = r.time.split(sep);
+            if(parts[1]){
+              var emParts = parts[1].trim().replace(/[\u06F0-\u06F9]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));}).split(':');
+              em = (parseInt(emParts[0],10)||0)*60 + (parseInt(emParts[1],10)||0);
+            }
           }
         }catch(e){}
       }
-      dayG[k].leaves.push({ type: 'leave_hourly', startMin: sm, endMin: em });
+      dayG[k].leaves.push({ type: r.type, startMin: sm, endMin: em });
     }
   });
 
@@ -266,7 +269,7 @@ function runMonthlyReport(mode){
       '<div class="overtime-item"><span class="overtime-name">⏱️ اضافه کار خام</span><span class="overtime-hours">'+rawText+'</span></div>'+
       '<div class="overtime-item" style="margin-top:8px"><span class="overtime-name" style="color:#fda4af">📉 کسر کار (تأخیر)</span><span class="overtime-hours" style="background:linear-gradient(90deg,#f43f5e,#fb7185);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">'+dedText+'</span></div>'+
       '<div class="overtime-item" style="margin-top:8px"><span class="overtime-name" style="color:#86efac">✓ اضافه کار خالص</span><span class="overtime-hours" style="background:linear-gradient(90deg,#22c55e,#4ade80);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">'+otText+'</span></div>'+
-      '<p style="margin-top:12px;font-size:12px;color:#94a3b8;line-height:1.7">خالص = خام منهای تأخیر (با کسر مرخصی). پنج‌شنبه، تعطیل رسمی و مرخصی روزانه کسر ندارند.</p>'+
+      '<p style="margin-top:12px;font-size:12px;color:#94a3b8;line-height:1.7">خالص = خام منهای تأخیر. مرخصی و ماموریت از تأخیر کم می‌شوند. پنج‌شنبه، تعطیل رسمی و مرخصی روزانه کسر ندارند.</p>'+
       '<p style="margin-top:8px;font-size:13px;color:#fecaca;line-height:1.7">'+msgOt+'</p>'+
       '<p style="margin-top:8px;font-size:13px;color:#fda4af;line-height:1.7">'+msgDed+'</p>';
     box.style.display='block';
@@ -318,7 +321,7 @@ function runMonthlyReport(mode){
   html = '<div class="overtime-item" style="margin-bottom:8px"><span class="overtime-name">جمع خام اضافه‌کار</span><span class="overtime-hours">'+formatOTMinutes(grandRaw)+'</span></div>'+
     '<div class="overtime-item" style="margin-bottom:8px"><span class="overtime-name" style="color:#fda4af">جمع کسر کار</span><span style="color:#fb7185;font-weight:800">'+formatOTMinutes(grandDed)+'</span></div>'+
     '<div class="overtime-item" style="margin-bottom:14px"><span class="overtime-name" style="color:#86efac">جمع خالص اضافه‌کار</span><span style="color:#4ade80;font-weight:800">'+formatOTMinutes(grandOt)+'</span></div>'+
-    '<p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.6">خالص = خام − تأخیر (مرخصی از تأخیر کم می‌شود). مرخصی روزانه = بدون کسر کار.</p>'+
+    '<p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.6">خالص = خام − تأخیر. مرخصی و ماموریت از تأخیر کم می‌شوند. مرخصی روزانه = بدون کسر کار.</p>'+
     html;
 
   const box=document.getElementById('overtimeList'),content=document.getElementById('overtimeContent');
