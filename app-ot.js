@@ -1,4 +1,4 @@
-/* v38: mission + leave cover late; holiday + all months */
+/* v39: weekday + holiday label in records; mission/leave late cover */
 function showHolidayModal(){
   return new Promise(function(resolve){
     var modal = document.getElementById('holidayModal');
@@ -63,7 +63,6 @@ function overtimeMinutes(checkinHM, checkoutHM, dow, shift, isHoliday){
 }
 
 function lateMinutes(checkinHM, dow, shift, isHoliday, leaves){
-  // covers: leave_daily | leave_hourly | mission
   if(!checkinHM) return 0;
   if(isHoliday) return 0;
   shift = shift || 'day';
@@ -331,6 +330,64 @@ function runMonthlyReport(mode){
   sendToBale('📊 '+msg);
 }
 
+function weekdayFaFromRec(r){
+  var names = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنج‌شنبه','جمعه','شنبه'];
+  var d = (typeof r.dow === 'number') ? r.dow : null;
+  if(d === null || d < 0 || d > 6){
+    var ts = r.timestamp;
+    if(typeof ts === 'string') ts = Date.parse(ts);
+    if(typeof ts === 'number' && !isNaN(ts)) d = new Date(ts).getDay();
+    else d = new Date().getDay();
+  }
+  return names[d] || '';
+}
+
+window.displayRecords = function displayRecords(){
+  const records=JSON.parse(localStorage.getItem('attendanceRecords')||'[]'),list=document.getElementById('recordsList');
+  if(!list)return;
+  if(!records.length){list.innerHTML='<p style="text-align:center;color:#64748b">هنوز سابقه‌ای ثبت نشده</p>';return;}
+  const sorted = records.slice().sort((a,b)=>{
+    const ta = typeof a.timestamp==='number'?a.timestamp:Date.parse(a.timestamp)||0;
+    const tb = typeof b.timestamp==='number'?b.timestamp:Date.parse(b.timestamp)||0;
+    return tb-ta;
+  });
+  list.innerHTML = sorted.map((r)=>{
+    const realIdx = records.indexOf(r);
+    let tt = 'خروج', color = '#f87171';
+    if(r.type==='checkin'){ tt='ورود'; color='#4ade80'; }
+    else if(r.type==='leave_hourly'){ tt='مرخصی ساعتی'; color='#38bdf8'; }
+    else if(r.type==='leave_daily'){ tt='مرخصی روزانه'; color='#34d399'; }
+    else if(r.type==='mission'){ tt='ماموریت'; color='#fbbf24'; }
+    else if(r.type==='checkout'){ tt='خروج'; color='#f87171'; }
+    const placeBit = r.place ? ' <span style="color:#fbbf24;font-size:12px">📍 '+r.place+'</span>' : '';
+    const dayName = weekdayFaFromRec(r);
+    const holBit = r.isHoliday ? ' <span style="color:#fbbf24;font-weight:700">(تعطیل رسمی)</span>' : '';
+    const dateLine = (r.shiftDate&&r.shiftDate!==r.date?r.shiftDate+' → ':'')+r.date;
+    return '<div class="record-day-item" style="margin-bottom:10px">'
+      +'<p class="day-name">'+tt+' — '+(r.name||'')+placeBit+'</p>'
+      +'<p class="day-id">'+(r.personnelId||'')+'</p>'
+      +'<p class="day-date"><span style="color:#a5b4fc;font-weight:600">'+dayName+'</span>'+holBit+' — '+dateLine+' — ساعت <b style="color:'+color+'">'+r.time+'</b></p>'
+      +'<div style="display:flex;gap:8px;margin-top:8px">'
+      +'<button type="button" class="btn-info" style="flex:1;padding:8px;font-size:13px;min-width:0" data-edit="'+realIdx+'">✏️ تصحیح</button>'
+      +'<button type="button" class="btn-danger" style="flex:1;padding:8px;font-size:13px;min-width:0" data-del="'+realIdx+'">🗑️ حذف</button>'
+      +'</div></div>';
+  }).join('');
+  list.querySelectorAll('[data-edit]').forEach(btn=>{
+    btn.onclick=()=>editRecordTime(parseInt(btn.getAttribute('data-edit'),10));
+  });
+  list.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.onclick=()=>{
+      const i=parseInt(btn.getAttribute('data-del'),10);
+      if(!confirm('این مورد حذف شود؟'))return;
+      const all=JSON.parse(localStorage.getItem('attendanceRecords')||'[]');
+      all.splice(i,1);
+      localStorage.setItem('attendanceRecords',JSON.stringify(all));
+      displayRecords();
+      showStatus('حذف شد','success');
+    };
+  });
+};
+
 function bindReportButtons(){
   var btn = document.getElementById('calculateBtn');
   var all = document.getElementById('calculateAllBtn');
@@ -344,3 +401,4 @@ setTimeout(bindReportButtons, 2500);
 if(document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', bindReportButtons);
 }
+try { if (typeof displayRecords === 'function') setTimeout(displayRecords, 400); } catch(e) {}
