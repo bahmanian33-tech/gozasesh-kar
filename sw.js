@@ -1,4 +1,4 @@
-const CACHE_NAME = 'attendance-v38';
+const CACHE_NAME = 'attendance-v39';
 const ASSETS = ['./','./index.html','./styles.css','./app.js','./app-ot.js','./install.js','./manifest.webmanifest','./icon-192.svg','./icon-512.svg','./apple-touch-icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

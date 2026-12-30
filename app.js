@@ -1,10 +1,10 @@
-/* v38: mission covers late like leave */
+/* v39: weekday + holiday in records */
 (function(){
   var s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/gh/bahmanian33-tech/gozasesh-kar@d0391c8/app.js';
   s.onload = function(){
     var s2 = document.createElement('script');
-    s2.src = './app-ot.js?v=38&t=' + Date.now();
+    s2.src = './app-ot.js?v=39&t=' + Date.now();
     document.head.appendChild(s2);
   };
   s.onerror = function(){
